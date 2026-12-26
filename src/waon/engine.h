@@ -384,7 +384,7 @@ class Engine {
     float level = now_.sub_out / kSubOutDefault;
     float a = (now_.sub_out - kSubOutDefault) / (1.f - kSubOutDefault);
     if (a < 0.f) a = 0.f;
-    float y = level <= 1.f ? level * x : x + a * (0.95f * tanhf((1.f + 1.8f * a) * x) - x);
+    float y = level <= 1.f ? level * x : x + a * (0.95f * tanhf((1.f + 3.f * a) * x) - x);
     float open = 1.f - expf(-6.2831853f * 700.f / sr_);
     sub_lp_ += (1.f - a * (1.f - open)) * (y - sub_lp_);
     return sub_lp_;
