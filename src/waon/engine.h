@@ -379,13 +379,13 @@ class Engine {
   }
 
   // Clean up to kSubOutDefault, from there blending into a soft clipper and
-  // closing a low pass, down to about 1.5 kHz, so the drive stays warm.
+  // closing a low pass, down to about 700 Hz, so the drive stays warm.
   float SubOut(float x) {
     float level = now_.sub_out / kSubOutDefault;
     float a = (now_.sub_out - kSubOutDefault) / (1.f - kSubOutDefault);
     if (a < 0.f) a = 0.f;
-    float y = level <= 1.f ? level * x : x + a * (0.95f * tanhf((1.f + 2.5f * a) * x) - x);
-    float open = 1.f - expf(-6.2831853f * 1500.f / sr_);
+    float y = level <= 1.f ? level * x : x + a * (0.95f * tanhf((1.f + 1.8f * a) * x) - x);
+    float open = 1.f - expf(-6.2831853f * 700.f / sr_);
     sub_lp_ += (1.f - a * (1.f - open)) * (y - sub_lp_);
     return sub_lp_;
   }

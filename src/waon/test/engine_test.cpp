@@ -443,7 +443,7 @@ static void SubOutput() {
   }
   assert(Level(sub[0], 220.f) < 0.001f);
   assert(fabsf(Level(sub[1], 220.f) - 0.8f) < 0.01f && Level(sub[1], 660.f) < 0.005f);
-  assert(Level(sub[2], 220.f) > 1.f && Level(sub[2], 660.f) > 0.15f);
+  assert(Level(sub[2], 220.f) > 0.95f && Level(sub[2], 660.f) > 0.1f);
   assert(Level(sub[2], 15.f * 220.f) < 0.002f);  // warm: little up high
   for (int k = 0; k < 48000; k++) assert(mix[0][k] == mix[2][k] && fabsf(sub[2][k]) <= 1.f);
 }
