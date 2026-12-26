@@ -13,9 +13,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent
 SRC = ROOT / "src"
-# libDaisy-v9 is for waon, which needs its Seed3 detection.
-LIBS = [ROOT / "lib" / "libDaisy", ROOT / "lib" / "libDaisy-v9",
-        ROOT / "lib" / "DaisySP"]
+LIBS = [ROOT / "lib" / "libDaisy", ROOT / "lib" / "DaisySP"]
 # Half the cores keeps the machine usable while the libraries compile.
 JOBS = "-j{}".format(max(1, (os.cpu_count() or 2) // 2))
 

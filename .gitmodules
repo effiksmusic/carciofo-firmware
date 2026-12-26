@@ -4,6 +4,3 @@
 [submodule "lib/DaisySP"]
 	path = lib/DaisySP
 	url = https://github.com/electro-smith/DaisySP.git
-[submodule "lib/libDaisy-v9"]
-	path = lib/libDaisy-v9
-	url = https://github.com/electro-smith/libDaisy.git

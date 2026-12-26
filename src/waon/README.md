@@ -2,7 +2,7 @@
 
 A four voice paraphonic chord oscillator with a sub oscillator output.
 
-It is the sound engine of Waon, a 4 HP Eurorack module in the making, running on the Carciofo for testing. It needs a Daisy Seed3 and has no MIDI yet: it always plays a chord, set with the buttons and CV1.
+It is the sound engine of Waon, a 4 HP Eurorack module in the making, running on the Carciofo for testing. It has no MIDI yet: it always plays a chord, set with the buttons and CV1.
 
 ## Controls
 
@@ -48,4 +48,4 @@ Mode, sub settings, note, octave and chord come back after a power cycle, saved 
 
 ## Building
 
-Waon uses its own libDaisy (`lib/libDaisy-v9`), for the Seed3. `pixi run build-libs` builds it with the others, `pixi run build waon` the firmware. `make test` in this folder checks the engine and the controls on the computer.
+`pixi run build waon` builds the firmware. `make test` in this folder checks the engine and the controls on the computer.

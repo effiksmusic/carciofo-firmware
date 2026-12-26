@@ -4,8 +4,8 @@ TARGET = waon
 # Sources
 CPP_SOURCES = waon.cpp
 
-# Library Locations: v9.0.0 is the first libDaisy that detects the Seed3.
-LIBDAISY_DIR = ../../lib/libDaisy-v9
+# Library Locations
+LIBDAISY_DIR = ../../lib/libDaisy
 
 # Core location, and generic Makefile.
 SYSTEM_FILES_DIR = $(LIBDAISY_DIR)/core
