@@ -43,6 +43,8 @@ enum SettingsSlot {
   SLOT_QUATTRO,
   SLOT_REVERB,
   SLOT_CODA,
+  // Far from the slots counted up above: Waon saved there before it moved here.
+  SLOT_WAON = 31,
 };
 
 static const float kKnobEps = 0.01f;
