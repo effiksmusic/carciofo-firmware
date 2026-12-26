@@ -378,12 +378,16 @@ class Engine {
     return a + f * (b - a);
   }
 
-  // Clean up to kSubOutDefault, from there blending into a soft clipper.
-  float SubOut(float x) const {
+  // Clean up to kSubOutDefault, from there blending into a soft clipper and
+  // closing a low pass, down to about 1.5 kHz, so the drive stays warm.
+  float SubOut(float x) {
     float level = now_.sub_out / kSubOutDefault;
-    if (level <= 1.f) return level * x;
     float a = (now_.sub_out - kSubOutDefault) / (1.f - kSubOutDefault);
-    return x + a * (0.95f * tanhf((1.f + 5.f * a) * x) - x);
+    if (a < 0.f) a = 0.f;
+    float y = level <= 1.f ? level * x : x + a * (0.95f * tanhf((1.f + 2.5f * a) * x) - x);
+    float open = 1.f - expf(-6.2831853f * 1500.f / sr_);
+    sub_lp_ += (1.f - a * (1.f - open)) * (y - sub_lp_);
+    return sub_lp_;
   }
 
   // -1..1, where one oscillator of a voice sits in the detune spread.
@@ -530,6 +534,7 @@ class Engine {
   float phase_[kVoices][kMaxOsc] = {};  // in phase, or stacked voices cancel at power up
   float sub_[kVoices][2] = {};
   float sub_ratio_[2] = {1.f, 1.f};
+  float sub_lp_ = 0.f;
   float lp_[kVoices] = {};
   float delay_[kDelay] = {};
   float lfo_ = 0.f, chorus_ = 0.f, chorus_step_ = 0.f;
