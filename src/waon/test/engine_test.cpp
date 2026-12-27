@@ -471,6 +471,16 @@ static void SubAndBounds() {
     }
 }
 
+static void Volume() {
+  waon::Controls c;
+  c.Update(0.2f, 0.3f, 0.4f, 0.5f, false, false, 0);
+  c.Update(0.2f, 0.3f, 0.4f, 0.5f, false, true, 10);
+  assert(c.volume == 1.f);
+  c.Update(0.2f, 0.3f, 0.4f, 0.2f, false, true, 20);
+  c.Update(0.2f, 0.3f, 0.4f, 0.2f, false, false, 30);
+  assert(c.volume == 0.2f && c.sub.value == 0.5f);  // SUB waits for the pot
+}
+
 static void SineTable() {
   static waon::Engine e;
   e.Init(48000.f);
@@ -499,5 +509,6 @@ int main() {
   NoHoles();
   SubAndBounds();
   SineTable();
+  Volume();
   puts("ok");
 }

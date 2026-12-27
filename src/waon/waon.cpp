@@ -2,7 +2,8 @@
 // always a four note chord. B1 short: mode, B1 long + P1: sub waveform,
 // B1 long + P2: sub octave, B1 long + P3: sub detune,
 // B1 long + P4: sub output level,
-// B2 + P1: note, B2 + P2: octave, B2 + P3: chord. CV1: root, 1 V per octave.
+// B2 + P1: note, B2 + P2: octave, B2 + P3: chord, B2 + P4: volume.
+// CV1: root, 1 V per octave.
 #include <math.h>
 
 #include "../../lib/carciofo.h"
@@ -26,10 +27,11 @@ struct Saved {
   float sub_detune;
   float sub_out;
   int32_t tune, octave, chord;
+  float volume;
   bool operator==(const Saved& o) const {
     return mode == o.mode && sub_wave == o.sub_wave && sub_octave == o.sub_octave &&
            sub_detune == o.sub_detune && sub_out == o.sub_out && tune == o.tune &&
-           octave == o.octave && chord == o.chord;
+           octave == o.octave && chord == o.chord && volume == o.volume;
   }
 };
 static Settings<Saved> settings;
@@ -51,19 +53,29 @@ static void UpdateChord() {
   chord = new_chord;
 }
 
+// Master volume. At most 0.6 of the engine's level: about 10 Vpp on Carciofo,
+// as measured, which leaves a following module some headroom.
+static const float kMaxGain = 0.6f;
+static volatile float want_gain = kMaxGain;
+
 static void AudioCallback(AudioHandle::InputBuffer, AudioHandle::OutputBuffer out,
                           size_t frames) {
   UpdateChord();
-  for (size_t i = 0; i < frames; i++)
+  static float gain = 0.f;  // fades in to the saved volume
+  for (size_t i = 0; i < frames; i++) {
     engine.Process(&out[0][i], &out[1][i]);
+    gain += 0.002f * (want_gain - gain);  // no zipper noise
+    out[0][i] *= gain;
+    out[1][i] *= gain;
+  }
 }
 
 int main() {
   hw.Init();
   engine.Init(hw.SampleRate());
 
-  settings.Init(hw, SLOT_WAON, 7,  // before the audio
-                Saved{waon::MODE_CLASSIC, 1.f, 1, 0.f, waon::kSubOutDefault, 0, 2, 4});
+  settings.Init(hw, SLOT_WAON, 8,  // before the audio
+                Saved{waon::MODE_CLASSIC, 1.f, 1, 0.f, waon::kSubOutDefault, 0, 2, 4, 1.f});
   int32_t saved = settings.Get().mode;
   if (saved >= 0 && saved < waon::MODE_COUNT) engine.mode = static_cast<waon::Mode>(saved);
   waon::Controls control;
@@ -82,6 +94,8 @@ int main() {
   if (s.chord >= 0 && s.chord < waon::kChords) control.chord = s.chord;
   want_root = control.Root();
   want_chord = control.chord;
+  control.volume = ValidKnob(s.volume, 1.f);
+  want_gain = kMaxGain * control.volume * control.volume;
   hw.StartAudio(AudioCallback);
 
   // Held state from the edges: Pressed() would take one bad poll for a release.
@@ -100,6 +114,7 @@ int main() {
     control.Cv(5.f * hw.GetCv(CV_1));
     want_root = control.Root();
     want_chord = control.chord;
+    want_gain = kMaxGain * control.volume * control.volume;
     engine.params.sub_wave = control.sub_wave;
     engine.params.sub_octave = control.sub_octave;
     engine.params.sub_detune = control.sub_detune;
@@ -129,6 +144,7 @@ int main() {
     settings.Get().tune = control.tune;
     settings.Get().octave = control.octave;
     settings.Get().chord = control.chord;
+    settings.Get().volume = control.volume;
     settings.Process();  // saves two seconds after the last change
 
     System::Delay(1);

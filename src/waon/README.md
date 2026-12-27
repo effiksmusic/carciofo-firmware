@@ -21,6 +21,7 @@ It is the sound engine of Waon, a 4 HP Eurorack module in the making, running on
 | B2 + P1 | Note, C to B |
 | B2 + P2 | Octave, C1 to C5 |
 | B2 + P3 | Chord as in Plaits: OCT, 5, sus4, m, m7, m9, m11, 69, M9, M7, M |
+| B2 + P4 | Volume of both outputs: silent at the left, full at the right (about 10 Vpp) |
 | L / R | Mix / Sub |
 
 The LED shows the mode: red Classic, blue Super, green Chords, yellow FM. It turns white while B2 sets the chord and violet while B1 sets the sub. A pot used with a button held takes over its setting at once, and afterwards waits until it is turned back to where it was.
@@ -44,7 +45,7 @@ The mix has a peak limiter, the SUB output its own overdrive.
 
 ## Saved settings
 
-Mode, sub settings, note, octave and chord come back after a power cycle, saved two seconds after the last change. Hold both buttons while powering up to go back to the defaults: Classic, Cm7 from C3, square sub one octave down.
+Mode, sub settings, note, octave, chord and volume come back after a power cycle, saved two seconds after the last change. Hold both buttons while powering up to go back to the defaults: Classic, Cm7 from C3, square sub one octave down, full volume.
 
 ## Building
 

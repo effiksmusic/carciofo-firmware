@@ -1,8 +1,8 @@
 // What the buttons and the four pots do together. B1: short press for the next
 // mode; held long, WAVE sets the sub waveform, MOD its octave, DETUNE its spread
 // and SUB the level of the sub output. B2 (Carciofo only): held, WAVE sets
-// the note, MOD the octave and DETUNE the chord. A CV moves the root on top. No
-// hardware or libDaisy code here.
+// the note, MOD the octave, DETUNE the chord and SUB the volume. A CV moves the
+// root on top. No hardware or libDaisy code here.
 #pragma once
 #include <math.h>
 #include <stdint.h>
@@ -70,6 +70,7 @@ struct Controls {
   int sub_octave = 1;    // octaves below the note, 0 to 2
   float sub_detune = 0.f;
   float sub_out = kSubOutDefault;  // see Params::sub_out
+  float volume = 1.f;  // both outputs, the pot position
   Knob wave, mod, detune, sub;
   bool setting_root = false;  // B2 is held and a pot has been turned
   bool setting_sub = false;  // B1 is held long, the pots set the sub
@@ -117,6 +118,7 @@ struct Controls {
         if (wave.Turned(wave_pot)) setting_root = true, Step(wave_pot, 12, &tune);
         if (mod.Turned(mod_pot)) setting_root = true, Step(mod_pot, kOctaves, &octave);
         if (detune.Turned(detune_pot)) setting_root = true, Step(detune_pot, kChords, &chord);
+        if (sub.Turned(sub_pot)) setting_root = true, volume = sub_pot;
       }
     } else {
       next_mode = held_ == 1 && !setting_sub;
