@@ -54,6 +54,7 @@ class Engine {
     smooth_ = 1.f - expf(-1.f / (0.005f * sample_rate));
     now_ = params;
     MatchLevels();
+    for (int i = 0; i <= kSine; i++) sine_[i] = sinf(6.2831853f * i / kSine);
     release_ = 1.f - expf(-1.f / (0.1f * sample_rate));
     // The outer super oscillators run free from scattered phases: started
     // together they would drift apart as one and cancel each other.
@@ -205,7 +206,20 @@ class Engine {
     *sub = SubOut(0.2f * subsum);
   }
 
+ // Sine of x cycles from a table: sinf() is too slow for FM in every voice.
+  float Sine(float x) const {
+    float f = x * kSine;
+    int i = static_cast<int>(f);
+    if (f < i) i--;  // round down below zero too
+    float frac = f - i;
+    i &= kSine - 1;
+    return sine_[i] + frac * (sine_[i + 1] - sine_[i]);
+  }
+
  private:
+  static const int kSine = 512;  // a power of two
+  float sine_[kSine + 1];
+
   static const int kMaxHeld = 16;
   static const int kDelay = 2048;  // holds the 14 ms longest tap up to 96 kHz
 
@@ -267,7 +281,7 @@ class Engine {
     if (index > most) index = most > 0.f ? most : 0.f;
     float m = p * ratio;
     m -= static_cast<int>(m);
-    return sinf(6.2831853f * p + index * sinf(6.2831853f * m));
+    return Sine(p + index / 6.2831853f * Sine(m));
   }
 
   // Sine, triangle, saw and square all rise through phase 0, so their fundamentals
@@ -278,7 +292,7 @@ class Engine {
     float s = now_.sub_wave * 3.f;
     if (s > 2.f) return saw + (s - 2.f) * (Square(p, 0.5f, dt) - saw);
     if (s > 1.f) return tri + (s - 1.f) * (saw - tri);
-    float sine = sinf(6.2831853f * p);
+    float sine = Sine(p);
     return sine + s * (tri - sine);
   }
 

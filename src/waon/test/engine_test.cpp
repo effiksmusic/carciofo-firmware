@@ -471,6 +471,13 @@ static void SubAndBounds() {
     }
 }
 
+static void SineTable() {
+  static waon::Engine e;
+  e.Init(48000.f);
+  for (float x = -3.f; x < 3.f; x += 0.00013f)
+    assert(fabsf(e.Sine(x) - sinf(6.2831853f * x)) < 1e-4f);
+}
+
 int main() {
   Buttons();
   SubShapes();
@@ -491,5 +498,6 @@ int main() {
   SuperSteady();
   NoHoles();
   SubAndBounds();
+  SineTable();
   puts("ok");
 }
