@@ -7,21 +7,21 @@
 namespace waon {
 
 // MODE_CLASSIC: two saw/square oscillators per voice.
-// MODE_CHORD:   one organ/wavetable oscillator per voice (Plaits chords), chorus.
+// MODE_ORGAN:   Organ Waves, one organ/wavetable oscillator per voice (Plaits chords), chorus.
 // MODE_SUPER:   seven saw/square oscillators per voice, after the Roland JP-8000
 //               as measured by Adam Szabo (detune curve, mix law, high pass).
 // MODE_FM:      two detuned two-operator FM pairs per voice.
 // MODE_TAPE:    an old synth on tape: drift, wow and flutter, saturation, dull top, hiss.
-enum Mode { MODE_CLASSIC, MODE_SUPER, MODE_CHORD, MODE_FM, MODE_TAPE, MODE_COUNT };
+enum Mode { MODE_CLASSIC, MODE_SUPER, MODE_ORGAN, MODE_FM, MODE_TAPE, MODE_COUNT };
 
 // All 0..1, already scaled for direction and with CV added.
-// wave: saw to square, in MODE_CHORD through all waves, in MODE_FM the ratio,
+// wave: saw to square, in MODE_ORGAN through all waves, in MODE_FM the ratio,
 //       in MODE_TAPE from triangle over saw to pulse.
-// mod: pulse width 5 to 95 %, in MODE_CHORD the chorus speed (knob only),
+// mod: pulse width 5 to 95 %, in MODE_ORGAN the chorus speed (knob only),
 //      in MODE_FM the modulation index, in MODE_TAPE the age.
-// lfo: an external CV, in MODE_CHORD it moves the chorus, in MODE_TAPE it
+// lfo: an external CV, in MODE_ORGAN it moves the chorus, in MODE_TAPE it
 //      sets the wow and flutter.
-// detune: oscillator spread, in MODE_CHORD the chorus depth.
+// detune: oscillator spread, in MODE_ORGAN the chorus depth.
 // sub_wave: sub oscillators from sine over triangle and saw to square.
 // sub_octave: octaves the sub sits below the note, 0 to 2.
 // sub_detune: spread of the two sub oscillators, like detune in MODE_CLASSIC.
@@ -111,7 +111,7 @@ class Engine {
   bool Gate() const { return count_ > 0; }
   int VoiceNote(int v) const { return note_[v]; }
 
-  int Oscillators() const { return mode == MODE_SUPER ? kMaxOsc : (mode == MODE_CHORD ? 1 : 2); }
+  int Oscillators() const { return mode == MODE_SUPER ? kMaxOsc : (mode == MODE_ORGAN ? 1 : 2); }
 
   // Cents of one oscillator of a voice against its note.
   float Cents(int osc) const { return Spread(osc) * DetuneCents(); }
@@ -137,7 +137,7 @@ class Engine {
     bool tape = mode == MODE_TAPE;
     float width = tape ? 0.4f : 0.05f + 0.9f * now_.mod;
     float organ[4], table = 0.f, pos = 0.f;
-    if (mode == MODE_CHORD) ChordWave(organ, &table, &pos);
+    if (mode == MODE_ORGAN) ChordWave(organ, &table, &pos);
 
     // Super: the centre oscillator alone at DETUNE left; turning up, the other
     // six come in and the centre steps back. The level stays about the same.
@@ -172,7 +172,7 @@ class Engine {
         float& p = phase_[v][o];
         float step = dt * ratio_[o];
         if (tape) step *= drift_ratio_[v][o];
-        if (mode == MODE_CHORD)
+        if (mode == MODE_ORGAN)
           voice += Chord(p, step, organ, table, pos, &table_part);
         else if (mode == MODE_FM)
           voice += fm[o] * Fm(p, step);
@@ -181,7 +181,7 @@ class Engine {
                    (tape ? TapeOsc(p, step, width) : Osc(p, step, width));
         Advance(p, step);
       }
-      if (mode == MODE_CHORD) {
+      if (mode == MODE_ORGAN) {
         // As on Plaits only the wavetables are smoothed, not the organ.
         float c = 128.f * dt;
         lp_[v] += (c < 1.f ? c : 1.f) * (table_part - lp_[v]);
@@ -221,7 +221,7 @@ class Engine {
       for (int o = 0; o < oscs; o++) Pull(phase_[v][o], phase_[lead][o]);
       for (int k = 0; k < 2; k++) Pull(sub_[v][k], sub_[lead][k]);
     }
-    if (mode == MODE_CHORD) sum = Chorus(sum);
+    if (mode == MODE_ORGAN) sum = Chorus(sum);
     if (tape) sum = Dull(sum);
     float out = (0.6f / kVoices) * norm * sum + 0.1f * now_.sub * subsum;
     if (tape) out += Hiss(out);
@@ -420,7 +420,7 @@ class Engine {
   }
 
   float DetuneCents() const {
-    if (mode == MODE_CHORD) return 0.f;  // DETUNE is the chorus depth there
+    if (mode == MODE_ORGAN) return 0.f;  // DETUNE is the chorus depth there
     float d = DetunePot();
     // Fine at the bottom so a slow beat is easy to set.
     if (mode != MODE_SUPER) return powf(d, 1.75f) * kPairDetuneCents;
@@ -571,7 +571,7 @@ class Engine {
     return g < 3.f ? g : 3.f;
   }
 
-  // WAVE in MODE_CHORD, as on Plaits: the left half runs through eight string
+  // WAVE in MODE_ORGAN, as on Plaits: the left half runs through eight string
   // organ registrations (ending on a square), the right half through 15 waves.
   void ChordWave(float* organ, float* table, float* pos) const {
     float r = 1.f - now_.wave * 2.15f;

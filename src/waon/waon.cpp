@@ -18,7 +18,7 @@ static Carciofo hw;
 static waon::Engine engine;
 
 // Kept in the QSPI flash as a number: a new order needs a new version below.
-static_assert(waon::MODE_SUPER == 1 && waon::MODE_CHORD == 2 && waon::MODE_FM == 3,
+static_assert(waon::MODE_SUPER == 1 && waon::MODE_ORGAN == 2 && waon::MODE_FM == 3,
               "mode order changed: bump the settings version");
 struct Saved {
   int32_t mode;
@@ -120,9 +120,9 @@ int main() {
     engine.params.sub_detune = control.sub_detune;
 
     engine.params.wave = control.wave.value;
-    // In the Chords and Analog Tape modes CV2 does not add to MOD: it has its own job,
+    // In the Organ Waves and Analog Tape modes CV2 does not add to MOD: it has its own job,
     // moving the chorus or setting the wow and flutter.
-    bool own_cv = engine.mode == waon::MODE_CHORD || engine.mode == waon::MODE_TAPE;
+    bool own_cv = engine.mode == waon::MODE_ORGAN || engine.mode == waon::MODE_TAPE;
     engine.params.mod = Clamp(control.mod.value + (own_cv ? 0.f : hw.GetCv(CV_2)), 0.f, 1.f);
     engine.params.lfo = hw.GetCv(CV_2);
     engine.params.detune = control.detune.value;

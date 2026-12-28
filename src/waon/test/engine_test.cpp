@@ -270,12 +270,12 @@ static void Doubled() {
   }
 }
 
-// MODE_CHORD: organ and wavetable A4 sound at 440 Hz or its octaves.
-static void Chords() {
+// MODE_ORGAN: organ and wavetable A4 sound at 440 Hz or its octaves.
+static void OrganWaves() {
   static float mix[48000];
   for (float wave : {0.45f, 1.f}) {
     Engine e;
-    e.mode = MODE_CHORD;
+    e.mode = MODE_ORGAN;
     e.params = {wave, 0.f, 0.f, 0.f, 0.f};
     e.Init(kSr);
     for (int n : {69, 1, 2, 3}) e.NoteOn(n);
@@ -291,7 +291,7 @@ static void ChorusDepth() {
   for (float depth : {0.f, 1.f})
     for (int input = 0; input < 2; input++) {
       Engine a, b;
-      a.mode = b.mode = MODE_CHORD;
+      a.mode = b.mode = MODE_ORGAN;
       a.params = b.params = {1.f, 0.f, depth, 0.f, 0.f};
       (input ? b.params.lfo : b.params.mod) = 1.f;
       a.Init(kSr);
@@ -332,7 +332,7 @@ static void FmIndex() {
 static void OrganBright() {
   static float mix[48000];
   Engine e;
-  e.mode = MODE_CHORD;
+  e.mode = MODE_ORGAN;
   e.params = {0.467f, 0.f, 0.f, 0.f, 0.f};
   e.Init(kSr);
   for (int n : {36, 1, 2, 3}) e.NoteOn(n);
@@ -566,7 +566,7 @@ int main() {
   Relock();
   Stacked();
   Doubled();
-  Chords();
+  OrganWaves();
   FmIndex();
   OrganBright();
   ChorusDepth();
