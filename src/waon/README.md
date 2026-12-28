@@ -40,6 +40,26 @@ Analog Tape is meant to sound like an old synth recorded on a worn tape. CV2 doe
 
 The waves and registrations of Organ Waves and the chord table come from the chord engine of Plaits by Émilie Gillet (MIT, licence text in `chord_waves.h`). Super follows Adam Szabo's analysis of the JP-8000 supersaw.
 
+## Chords
+
+B2 + P3 steps through the eleven chords of the chord engine of Plaits by Émilie Gillet, from left to right. They work in every mode.
+
+| Chord | Semitones over the root | On C |
+|---|---|---|
+| OCT | 0, 0, 12, 12 | C, C, C', C' |
+| 5 | 0, 7, 7, 12 | C, G, G, C' |
+| sus4 | 0, 5, 7, 12 | C, F, G, C' |
+| m | 0, 3, 7, 12 | C, Eb, G, C' |
+| m7 | 0, 3, 7, 10 | C, Eb, G, Bb |
+| m9 | 0, 3, 10, 14 | C, Eb, Bb, D' |
+| m11 | 0, 3, 10, 17 | C, Eb, Bb, F' |
+| 69 | 0, 2, 9, 16 | C, D, A, E' |
+| M9 | 0, 4, 11, 14 | C, E, B, D' |
+| M7 | 0, 4, 7, 11 | C, E, G, B |
+| M | 0, 4, 7, 12 | C, E, G, C' |
+
+A note with ' is an octave up. The factory chord is m7.
+
 ## Voices
 
 The sub sits under each voice as two oscillators, from the factory a square one octave down. Chords with repeated notes (OCT, 5) double voices, which then run in phase. The oscillators never stop, there is no VCA: patch one behind the module.
