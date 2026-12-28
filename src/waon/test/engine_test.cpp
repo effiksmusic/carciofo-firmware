@@ -471,6 +471,72 @@ static void SubAndBounds() {
     }
 }
 
+// MODE_TAPE: in tune with MOD left; with MOD up the pitch wanders, within
+// bounds, and the lopsided clipping leaves no DC.
+static void Tape() {
+  static waon::Engine e;
+  e.Init(48000.f);
+  e.mode = waon::MODE_TAPE;
+  e.params.mod = 0.f;
+  e.NoteOn(57);
+  float m, s;
+  for (int i = 0; i < 48000; i++) e.Process(&m, &s);
+  assert(e.Drift(0, 0) == 0.f);
+  e.params.mod = 1.f;
+  for (int i = 0; i < 48000; i++) e.Process(&m, &s);
+  float before = e.Drift(0, 0), low = before, high = before, dc = 0.f;
+  for (int i = 0; i < 48000 * 10; i++) {
+    e.Process(&m, &s);
+    dc += m;
+    float c = e.Drift(0, 0);
+    low = c < low ? c : low;
+    high = c > high ? c : high;
+  }
+  assert(high - low > 3.f && low > -62.f && high < 62.f);
+  assert(fabsf(dc / (48000 * 10)) < 0.01f);
+  // Tape hiss: there with MOD up even without a note, gone with MOD left.
+  static waon::Engine quiet;
+  quiet.Init(48000.f);
+  quiet.mode = waon::MODE_TAPE;
+  for (float mod : {0.f, 1.f}) {
+    quiet.params.mod = mod;
+    // Ten seconds in tenths: old tape does not hiss evenly.
+    float peak = 0.f, low = 1.f, high = 0.f, sum = 0.f;
+    for (int i = 0; i < 48000 * 11; i++) {
+      quiet.Process(&m, &s);
+      if (i < 48000) continue;
+      peak = fabsf(m) > peak ? fabsf(m) : peak;
+      sum += m * m;
+      if (i % 4800 == 4799) {
+        low = sum < low ? sum : low;
+        high = sum > high ? sum : high;
+        sum = 0.f;
+      }
+    }
+    assert(mod == 0.f ? peak < 0.001f : peak > 0.002f && peak < 0.012f && high > 3.f * low);
+  }
+  // The CV alone brings wow and flutter.
+  e.params.mod = 0.f;
+  e.params.lfo = 1.f;
+  float most = 0.f;
+  for (int i = 0; i < 48000 * 3; i++) {
+    e.Process(&m, &s);
+    most = fabsf(e.Drift(0, 0)) > most ? fabsf(e.Drift(0, 0)) : most;
+  }
+  assert(most > 15.f && most < 31.f);
+  e.params.lfo = 0.f;
+  // WAVE left is a triangle: no steps in it, unlike a saw.
+  e.params.mod = e.params.wave = e.params.sub = 0.f;
+  for (int i = 0; i < 48000; i++) e.Process(&m, &s);
+  float last = m, step = 0.f;
+  for (int i = 0; i < 4800; i++) {
+    e.Process(&m, &s);
+    step = fabsf(m - last) > step ? fabsf(m - last) : step;
+    last = m;
+  }
+  assert(step < 0.02f);
+}
+
 static void Volume() {
   waon::Controls c;
   c.Update(0.2f, 0.3f, 0.4f, 0.5f, false, false, 0);
@@ -510,5 +576,6 @@ int main() {
   SubAndBounds();
   SineTable();
   Volume();
+  Tape();
   puts("ok");
 }

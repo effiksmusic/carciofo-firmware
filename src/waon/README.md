@@ -24,7 +24,7 @@ It is the sound engine of Waon, a 4 HP Eurorack module in the making, running on
 | B2 + P4 | Volume of both outputs: silent at the left, full at the right (about 10 Vpp) |
 | L / R | Mix / Sub |
 
-The LED shows the mode: red Classic, blue Super, green Chords, yellow FM. It turns white while B2 sets the chord and violet while B1 sets the sub. A pot used with a button held takes over its setting at once, and afterwards waits until it is turned back to where it was.
+The LED shows the mode: red Classic, blue Super, green Chords, yellow FM, cyan Analog Tape. It turns white while B2 sets the chord and violet while B1 sets the sub. A pot used with a button held takes over its setting at once, and afterwards waits until it is turned back to where it was.
 
 ## Modes
 
@@ -34,6 +34,9 @@ The LED shows the mode: red Classic, blue Super, green Chords, yellow FM. It tur
 | Super | 7 oscillators, after the Roland JP-8000 | Saw to square | Pulse width 5 to 95 % | up to ±50 cents, along the JP curve |
 | Chords | 1 oscillator, then a chorus | Left half 8 string organ registrations, right half 15 waves | Chorus speed, 0.1 to 4 Hz; an LFO (0 to +5 V) on CV2 moves it too | Chorus depth, off at the left |
 | FM | 2 carrier and modulator pairs | Ratio 1, 2, 3, 4, 5 or 7 to 1 | FM amount, a pure sine at the left | up to ±25 cents |
+| Analog Tape | 2 oscillators, saturation, low pass | Triangle over saw to pulse; more hiss towards the right | Age: drift, saturation, a duller top, hiss, a little wow and flutter | as Classic |
+
+Analog Tape is meant to sound like an old synth recorded on a worn tape. CV2 does not add to MOD there: it only brings in wow and flutter. The sub drifts and wobbles with its voices.
 
 The waves and registrations of Chords and the chord table come from the chord engine of Plaits by Émilie Gillet (MIT, licence text in `chord_waves.h`). Super follows Adam Szabo's analysis of the JP-8000 supersaw.
 

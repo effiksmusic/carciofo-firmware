@@ -36,8 +36,8 @@ struct Saved {
 };
 static Settings<Saved> settings;
 
-// LED colour of each mode: red, blue, green, yellow.
-static const float kHue[waon::MODE_COUNT] = {0.f, 2.f / 3.f, 1.f / 3.f, 0.15f};
+// LED colour of each mode: red, blue, green, yellow, cyan.
+static const float kHue[waon::MODE_COUNT] = {0.f, 2.f / 3.f, 1.f / 3.f, 0.15f, 0.5f};
 
 // Root and chord requested by the main loop, played by the audio callback.
 static volatile int want_root = 48, want_chord = 4;
@@ -120,9 +120,10 @@ int main() {
     engine.params.sub_detune = control.sub_detune;
 
     engine.params.wave = control.wave.value;
-    // In the chord mode the MOD knob is the chorus speed and CV2 its LFO input.
-    bool chords = engine.mode == waon::MODE_CHORD;
-    engine.params.mod = Clamp(control.mod.value + (chords ? 0.f : hw.GetCv(CV_2)), 0.f, 1.f);
+    // In the Chords and Analog Tape modes CV2 does not add to MOD: it has its own job,
+    // moving the chorus or setting the wow and flutter.
+    bool own_cv = engine.mode == waon::MODE_CHORD || engine.mode == waon::MODE_TAPE;
+    engine.params.mod = Clamp(control.mod.value + (own_cv ? 0.f : hw.GetCv(CV_2)), 0.f, 1.f);
     engine.params.lfo = hw.GetCv(CV_2);
     engine.params.detune = control.detune.value;
     engine.params.sub = control.sub.value;

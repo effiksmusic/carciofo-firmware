@@ -11,13 +11,16 @@ namespace waon {
 // MODE_SUPER:   seven saw/square oscillators per voice, after the Roland JP-8000
 //               as measured by Adam Szabo (detune curve, mix law, high pass).
 // MODE_FM:      two detuned two-operator FM pairs per voice.
-enum Mode { MODE_CLASSIC, MODE_SUPER, MODE_CHORD, MODE_FM, MODE_COUNT };
+// MODE_TAPE:    an old synth on tape: drift, wow and flutter, saturation, dull top, hiss.
+enum Mode { MODE_CLASSIC, MODE_SUPER, MODE_CHORD, MODE_FM, MODE_TAPE, MODE_COUNT };
 
 // All 0..1, already scaled for direction and with CV added.
-// wave: saw to square, in MODE_CHORD through all waves, in MODE_FM the ratio.
+// wave: saw to square, in MODE_CHORD through all waves, in MODE_FM the ratio,
+//       in MODE_TAPE from triangle over saw to pulse.
 // mod: pulse width 5 to 95 %, in MODE_CHORD the chorus speed (knob only),
-//      in MODE_FM the modulation index.
-// lfo: MODE_CHORD only, an external LFO that moves the chorus on top.
+//      in MODE_FM the modulation index, in MODE_TAPE the age.
+// lfo: an external CV, in MODE_CHORD it moves the chorus, in MODE_TAPE it
+//      sets the wow and flutter.
 // detune: oscillator spread, in MODE_CHORD the chorus depth.
 // sub_wave: sub oscillators from sine over triangle and saw to square.
 // sub_octave: octaves the sub sits below the note, 0 to 2.
@@ -43,6 +46,14 @@ static const double kCurveEnd = 0.77;       // JP knob position that gives kSupe
 static const float kDetuneDeadzone = 0.02f;  // pot end that still counts as zero
 static const float kMaxFmIndex = 6.f;      // radians, MOD fully right
 static const float kFmSecond = 0.6f;       // second pair quieter: beating never nulls
+// The pitch amounts are for MOD at noon or so; fully right they are doubled.
+static const float kDriftCents = 10.f;     // tape: slow wander
+static const float kOffCents = 5.f;        // tape: fixed mistuning of a voice
+static const float kWowCents = 12.f;       // tape: all voices together, 0.5 Hz
+static const float kFlutterCents = 3.f;    // tape: the same, 7 Hz
+static const float kWowKnob = 0.3f;        // tape: its share from MOD, little
+static const float kWowCv = 1.7f;          // tape: its share from the CV
+static const float kHiss = 0.009f;         // tape: noise before its low pass
 
 class Engine {
  public:
@@ -56,6 +67,9 @@ class Engine {
     MatchLevels();
     for (int i = 0; i <= kSine; i++) sine_[i] = sinf(6.2831853f * i / kSine);
     release_ = 1.f - expf(-1.f / (0.1f * sample_rate));
+    dc_step_ = 6.2831853f * 10.f / sample_rate;
+    for (int v = 0; v < kVoices; v++)
+      for (int o = 0; o < 2; o++) drift_ratio_[v][o] = 1.f;
     // The outer super oscillators run free from scattered phases: started
     // together they would drift apart as one and cancel each other.
     for (int v = 0; v < kVoices; v++)
@@ -102,6 +116,9 @@ class Engine {
   // Cents of one oscillator of a voice against its note.
   float Cents(int osc) const { return Spread(osc) * DetuneCents(); }
 
+  // Analog Tape: how far an oscillator is off its pitch right now, in cents.
+  float Drift(int v, int o) const { return (drift_ratio_[v][o] - 1.f) * 1731.234f; }
+
   // One sample. mix and sub stay within -1..1.
   void Process(float* mix, float* sub) {
     now_.wave += smooth_ * (params.wave - now_.wave);
@@ -117,7 +134,8 @@ class Engine {
     if (tick_ == 0 || mode != pitched_mode_) UpdatePitch();
     tick_ = (tick_ + 1) % 16;
 
-    float width = 0.05f + 0.9f * now_.mod;
+    bool tape = mode == MODE_TAPE;
+    float width = tape ? 0.4f : 0.05f + 0.9f * now_.mod;
     float organ[4], table = 0.f, pos = 0.f;
     if (mode == MODE_CHORD) ChordWave(organ, &table, &pos);
 
@@ -153,13 +171,14 @@ class Engine {
       for (int o = 0; o < oscs; o++) {
         float& p = phase_[v][o];
         float step = dt * ratio_[o];
+        if (tape) step *= drift_ratio_[v][o];
         if (mode == MODE_CHORD)
           voice += Chord(p, step, organ, table, pos, &table_part);
         else if (mode == MODE_FM)
           voice += fm[o] * Fm(p, step);
         else
-          voice += (mode == MODE_CLASSIC ? pair[o] : (o == kCentre ? centre : side)) *
-                   Osc(p, step, width);
+          voice += (mode != MODE_SUPER ? pair[o] : (o == kCentre ? centre : side)) *
+                   (tape ? TapeOsc(p, step, width) : Osc(p, step, width));
         Advance(p, step);
       }
       if (mode == MODE_CHORD) {
@@ -169,11 +188,13 @@ class Engine {
         voice += lp_[v];
       }
       if (mode == MODE_SUPER) voice = HighPass(v, voice);
+      if (tape) voice = Saturate(voice);
       sum += voice;
 
       for (int k = 0; k < 2; k++) {
         float& p = sub_[v][k];
         float low = 0.25f * dt * sub_ratio_[k];
+        if (tape) low *= drift_ratio_[v][0];  // the sub drifts with its voice
         float q = mul * p;
         q -= static_cast<int>(q);
         subsum += 0.5f * (k ? sub_fade : 2.f - sub_fade) * Sub(q, mul * low);
@@ -201,7 +222,9 @@ class Engine {
       for (int k = 0; k < 2; k++) Pull(sub_[v][k], sub_[lead][k]);
     }
     if (mode == MODE_CHORD) sum = Chorus(sum);
+    if (tape) sum = Dull(sum);
     float out = (0.6f / kVoices) * norm * sum + 0.1f * now_.sub * subsum;
+    if (tape) out += Hiss(out);
     *mix = Limit(out);
     *sub = SubOut(0.2f * subsum);
   }
@@ -217,6 +240,11 @@ class Engine {
   }
 
  private:
+  float drift_ratio_[kVoices][2], wander_[kVoices][2] = {}, target_[kVoices][2] = {};
+  float dc_step_ = 0.f, dc_ = 0.f, dull_ = 0.f, dull_step_ = 1.f;
+  float wow_ = 0.f, flutter_ = 0.f, depth_ = 0.f, hiss_ = 0.f;
+  float grain_ = 1.f, grain_target_ = 1.f;
+  unsigned rng_ = 1;
   static const int kSine = 512;  // a power of two
   float sine_[kSine + 1];
 
@@ -232,10 +260,85 @@ class Engine {
     sub_ratio_[1] = powf(2.f, cents / 1200.f);
     for (int o = 0; o < Oscillators(); o++)
       ratio_[o] = powf(2.f, Spread(o) * detune / 1200.f);
+    if (mode == MODE_TAPE) UpdateDrift();
     for (int v = 0; v < kVoices; v++) {
       dt_[v] = 440.f * powf(2.f, (note_[v] - 69) / 12.f) / sr_;
       hp_g_[v] = tanf(3.1415927f * dt_[v]);
     }
+  }
+
+  // Triangle over saw to pulse; all three share the sign of their fundamental.
+  float TapeOsc(float p, float dt, float width) const {
+    float saw = 2.f * p - 1.f - Blep(p, dt);
+    float w = now_.wave * 2.f;
+    if (w < 1.f) {
+      float tri = p < 0.25f ? -4.f * p : (p < 0.75f ? 4.f * p - 2.f : 4.f - 4.f * p);
+      return tri + w * (saw - tri);
+    }
+    float pulse = 2.f * width - 1.f - Square(p, width, dt);
+    return saw + (w - 1.f) * (pulse - saw);
+  }
+
+  // Every oscillator walks towards a random target of its own, a new one about
+  // once a second; each voice is also a little off for good. On top the tape
+  // moves all of them together.
+  void UpdateDrift() {
+    static const float kOff[kVoices] = {-1.f, 0.6f, -0.4f, 0.9f};
+    float rate = 16.f / sr_;  // called every 16 samples
+    wow_ = Wrap1(wow_ + 0.5f * rate);
+    flutter_ = Wrap1(flutter_ + 7.f * rate);
+    // Smoothed over about 30 ms against steps, still quick enough for an LFO.
+    depth_ += 0.01f * (kWowKnob * now_.mod + kWowCv * params.lfo - depth_);
+    float tape = depth_ * (kWowCents * Sine(wow_) + kFlutterCents * Sine(flutter_));
+    // The noise wavers: a new level about eight times a second.
+    rng_ = rng_ * 1664525u + 1013904223u;
+    if ((rng_ >> 8) * (1.f / 16777216.f) < 8.f * rate) {
+      rng_ = rng_ * 1664525u + 1013904223u;
+      grain_target_ = 0.3f + (rng_ >> 8) * (1.4f / 16777216.f);
+    }
+    grain_ += 30.f * rate * (grain_target_ - grain_);
+    // The low pass closes from wide open to about 600 Hz.
+    dull_step_ = powf(1.f - expf(-6.2831853f * 600.f / sr_), now_.mod);
+    for (int v = 0; v < kVoices; v++)
+      for (int o = 0; o < 2; o++) {
+        rng_ = rng_ * 1664525u + 1013904223u;
+        if ((rng_ >> 8) * (1.f / 16777216.f) < rate) {
+          rng_ = rng_ * 1664525u + 1013904223u;
+          target_[v][o] = (rng_ >> 8) * (2.f / 16777216.f) - 1.f;
+        }
+        wander_[v][o] += 2.f * rate * (target_[v][o] - wander_[v][o]);
+        float cents = Age() * (kDriftCents * wander_[v][o] + kOffCents * kOff[v]) + tape;
+        drift_ratio_[v][o] = 1.f + cents / 1731.234f;  // 2^(c/1200) for small c
+      }
+  }
+
+  // MOD with more to come at its right end: 0 to 2.
+  float Age() const { return now_.mod * (1.f + now_.mod * now_.mod); }
+
+  // Soft, slightly lopsided clipping of one voice (-2..2), more with age.
+  float Saturate(float voice) const {
+    float x = 0.5f * voice, g = 1.f + 4.f * Age(), u = g * x + 0.2f;
+    float y = (u / (1.f + fabsf(u)) - 0.2f / 1.2f) * (1.f + g) / g;
+    return 2.f * (x + now_.mod * (y - x));
+  }
+
+  // Old tape noise in the mix, coming up gently with MOD and getting darker: from
+  // white down to a low pass at about 2.5 kHz. Its level wavers and swells with
+  // the signal. WAVE brings more of it: the brighter waves would cover it.
+  float Hiss(float signal) {
+    rng_ = rng_ * 1664525u + 1013904223u;
+    float white = (rng_ >> 8) * (2.f / 16777216.f) - 1.f;
+    hiss_ += sqrtf(dull_step_) * (white - hiss_);
+    float noise = kHiss * grain_ * (0.6f + 2.f * fabsf(signal)) * hiss_;
+    return now_.mod * now_.mod * (1.f + 3.f * now_.wave) * noise;
+  }
+
+  // Takes off the DC of the lopsided clipping, and the top end with age
+  // (see UpdateDrift).
+  float Dull(float x) {
+    dc_ += dc_step_ * (x - dc_);
+    dull_ += dull_step_ * (x - dc_ - dull_);
+    return dull_;
   }
 
   static float Wrap(float p) { return p < 0.f ? p + 1.f : p; }
